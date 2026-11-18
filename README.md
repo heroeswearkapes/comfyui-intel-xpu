@@ -17,7 +17,7 @@ This image was created primarily to make running ComfyUI on Intel Arc GPUs — i
 - Persistent custom nodes
 - Persistent input/output directories
 - Automatic creation of standard ComfyUI model directories
-- Designed for Intel GPUs using the Linux `xe` driver
+- Uses the Linux host's Intel GPU driver
 - Tested on Intel Arc Pro B70
 - Optional ComfyUI startup arguments through `CLI_ARGS`
 - Optional runtime Python packages through `PIP_PACKAGES`
@@ -74,29 +74,27 @@ heroeswearkapes/comfyui-intel-xpu:2026.08.13-b323a34
 
 ## Host Requirements
 
-The Intel GPU must already be functioning on the Docker host.
-
-The container does **not** provide the Linux kernel GPU driver.
+The Intel GPU must already be functioning on the Docker host. The container uses the host's Linux GPU driver.
 
 The host should provide:
 
 - Intel Arc-compatible GPU
-- Linux `xe` driver
+- Linux GPU driver appropriate for the GPU generation
 - `/dev/dri` render device
 - Docker
 
-Verify the GPU driver with:
+| GPU generation | Recommended host driver | Reported configuration |
+| --- | --- | --- |
+| Arc A-series (Alchemist) | `i915` | A380 and A770 tested by a community member in [issue #5](https://github.com/heroeswearkapes/comfyui-intel-xpu/issues/5). |
+| Arc B-series (Battlemage) | `xe` | Arc Pro B70 tested on Unraid. |
+
+Check which driver is active on the Docker host:
 
 ```bash
 lspci -nnk | grep -A4 -Ei 'Intel|VGA|Display'
 ```
 
-A working Intel Arc GPU should show something similar to:
-
-```text
-Kernel driver in use: xe
-Kernel modules: xe
-```
+For the GPU you want to pass into the container, check the `Kernel driver in use` line. PyTorch uses the `xpu` device name with either host driver.
 
 ## Finding Your Intel GPU Render Device
 
@@ -533,6 +531,12 @@ may not function on Intel GPUs.
 The core ComfyUI installation and standard PyTorch operations use native Intel XPU acceleration.
 
 # Troubleshooting
+
+## Alchemist workflow errors with `xe`
+
+In [issue #5](https://github.com/heroeswearkapes/comfyui-intel-xpu/issues/5), @MDKAOD reported corrupted KSampler output and frequent out-of-memory or `Device_Lost` errors with `xe` on a dual-GPU Arc A380/A770 system. Testing with only the A770 also failed. Switching the host back to `i915` resolved the reported problems.
+
+If you see similar symptoms on Alchemist, check the active host driver. If the card is using `xe`, follow your host distribution's instructions to switch it back to `i915`. Verify the driver and render node afterward. On a multi-GPU host, pass through one GPU's render node and run a small workflow through image output before testing both GPUs again.
 
 ## XPU is unavailable
 
